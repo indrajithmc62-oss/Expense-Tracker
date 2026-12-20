@@ -1,6 +1,7 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
@@ -26,6 +27,52 @@ def list_expenses(
     if end:
         query = query.filter(models.Expense.date <= end)
     return query.order_by(models.Expense.date.desc()).all()
+
+
+@router.get("/summary")
+def summary(
+    db: Session = Depends(get_db),
+    user: models.User = Depends(current_user),
+):
+    today = date.today()
+    month_start = today.replace(day=1)
+
+    # first day of the month, 5 months back (6 months in total)
+    year, month = month_start.year, month_start.month - 5
+    if month < 1:
+        month += 12
+        year -= 1
+    trend_start = date(year, month, 1)
+
+    mine = db.query(models.Expense).filter_by(user_id=user.id)
+
+    month_total = (
+        mine.filter(models.Expense.date >= month_start)
+        .with_entities(func.coalesce(func.sum(models.Expense.amount), 0))
+        .scalar()
+    )
+
+    by_category = (
+        mine.filter(models.Expense.date >= month_start)
+        .with_entities(models.Expense.category, func.sum(models.Expense.amount))
+        .group_by(models.Expense.category)
+        .all()
+    )
+
+    month_label = func.strftime("%Y-%m", models.Expense.date)
+    trend = (
+        mine.filter(models.Expense.date >= trend_start)
+        .with_entities(month_label, func.sum(models.Expense.amount))
+        .group_by(month_label)
+        .order_by(month_label)
+        .all()
+    )
+
+    return {
+        "month_total": month_total,
+        "by_category": [{"category": c, "total": t} for c, t in by_category],
+        "trend": [{"month": m, "total": t} for m, t in trend],
+    }
 
 
 @router.post("", response_model=schemas.ExpenseOut, status_code=201)
