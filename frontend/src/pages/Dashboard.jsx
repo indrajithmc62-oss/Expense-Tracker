@@ -2,10 +2,16 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import api from '../api'
 import ExpenseForm from '../components/ExpenseForm'
+import { CategoryPie, TrendBar } from '../components/Charts'
 
 export default function Dashboard() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+
+  const summary = useQuery({
+    queryKey: ['summary'],
+    queryFn: () => api.get('/expenses/summary').then((res) => res.data),
+  })
 
   const expenses = useQuery({
     queryKey: ['expenses'],
@@ -34,7 +40,25 @@ export default function Dashboard() {
       </header>
 
       <main className="max-w-6xl mx-auto p-6 space-y-6">
+        <div className="bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl p-6 shadow">
+          <p className="text-sm opacity-80">Spent this month</p>
+          <p className="text-4xl font-bold">
+            ₹{Number(summary.data?.month_total ?? 0).toFixed(2)}
+          </p>
+        </div>
+
         <ExpenseForm />
+
+        <div className="grid md:grid-cols-2 gap-6">
+          <div className="bg-white rounded-2xl shadow p-5">
+            <h2 className="font-semibold mb-2">By category (this month)</h2>
+            <CategoryPie data={summary.data?.by_category || []} />
+          </div>
+          <div className="bg-white rounded-2xl shadow p-5">
+            <h2 className="font-semibold mb-2">Last 6 months</h2>
+            <TrendBar data={summary.data?.trend || []} />
+          </div>
+        </div>
 
         <div className="bg-white rounded-2xl shadow overflow-x-auto">
           <table className="w-full text-sm">
