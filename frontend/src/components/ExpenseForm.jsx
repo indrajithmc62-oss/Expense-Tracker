@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../api'
 
@@ -15,34 +15,67 @@ const CATEGORIES = [
 
 const today = () => new Date().toLocaleDateString('en-CA')
 
-export default function ExpenseForm() {
-  const queryClient = useQueryClient()
-  const [form, setForm] = useState({
-    amount: '',
-    category: 'Food',
-    note: '',
-    date: today(),
-  })
+const emptyForm = () => ({
+  amount: '',
+  category: 'Food',
+  note: '',
+  date: today(),
+})
 
-  const addExpense = useMutation({
-    mutationFn: () =>
-      api.post('/expenses', { ...form, amount: parseFloat(form.amount) }),
+export default function ExpenseForm({ editing, onDone }) {
+  const queryClient = useQueryClient()
+  const [form, setForm] = useState(emptyForm())
+
+  useEffect(() => {
+    if (editing) {
+      setForm({
+        amount: String(editing.amount),
+        category: editing.category,
+        note: editing.note || '',
+        date: editing.date,
+      })
+    } else {
+      setForm(emptyForm())
+    }
+  }, [editing])
+
+  const save = useMutation({
+    mutationFn: () => {
+      const body = { ...form, amount: parseFloat(form.amount) }
+      return editing
+        ? api.put(`/expenses/${editing.id}`, body)
+        : api.post('/expenses', body)
+    },
     onSuccess: () => {
       queryClient.invalidateQueries()
-      setForm({ ...form, amount: '', note: '' })
+      if (editing) {
+        onDone()
+      } else {
+        setForm({ ...form, amount: '', note: '' })
+      }
     },
   })
 
   const update = (field) => (e) => setForm({ ...form, [field]: e.target.value })
 
+  const options = CATEGORIES.includes(form.category)
+    ? CATEGORIES
+    : [...CATEGORIES, form.category]
+
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        addExpense.mutate()
+        save.mutate()
       }}
       className="bg-white rounded-2xl shadow p-5 grid gap-3 md:grid-cols-5"
     >
+      {editing && (
+        <p className="md:col-span-5 text-sm font-medium text-indigo-700">
+          Editing an expense. Change the details and click Save changes.
+        </p>
+      )}
+
       <input
         required
         type="number"
@@ -58,7 +91,7 @@ export default function ExpenseForm() {
         value={form.category}
         onChange={update('category')}
       >
-        {CATEGORIES.map((c) => (
+        {options.map((c) => (
           <option key={c}>{c}</option>
         ))}
       </select>
@@ -75,9 +108,21 @@ export default function ExpenseForm() {
         value={form.note}
         onChange={update('note')}
       />
-      <button className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium py-2">
-        {addExpense.isPending ? 'Adding...' : 'Add expense'}
-      </button>
+
+      <div className="flex gap-2">
+        <button className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium py-2">
+          {save.isPending ? 'Saving...' : editing ? 'Save changes' : 'Add expense'}
+        </button>
+        {editing && (
+          <button
+            type="button"
+            onClick={onDone}
+            className="border rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   )
 }

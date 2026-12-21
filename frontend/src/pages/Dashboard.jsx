@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import api from '../api'
 import ExpenseForm from '../components/ExpenseForm'
 import { CategoryPie, TrendBar } from '../components/Charts'
+import { downloadCsv } from '../exportCsv'
 
 export default function Dashboard() {
   const navigate = useNavigate()
@@ -34,9 +35,18 @@ export default function Dashboard() {
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white shadow-sm px-6 py-4 flex justify-between items-center">
         <h1 className="text-xl font-bold text-indigo-700">💸 ExpenseTracker</h1>
-        <button onClick={logout} className="text-sm text-slate-600 hover:text-red-600">
-          Logout
-        </button>
+        <div className="space-x-4">
+          <button
+            onClick={() => downloadCsv(rows)}
+            disabled={rows.length === 0}
+            className="text-sm text-slate-600 hover:text-indigo-600 disabled:opacity-40"
+          >
+            Export CSV
+          </button>
+          <button onClick={logout} className="text-sm text-slate-600 hover:text-red-600">
+            Logout
+          </button>
+        </div>
       </header>
 
       <main className="max-w-6xl mx-auto p-6 space-y-6">
