@@ -59,19 +59,20 @@ def summary(
         .all()
     )
 
-    month_label = func.strftime("%Y-%m", models.Expense.date)
-    trend = (
+    recent = (
         mine.filter(models.Expense.date >= trend_start)
-        .with_entities(month_label, func.sum(models.Expense.amount))
-        .group_by(month_label)
-        .order_by(month_label)
+        .with_entities(models.Expense.date, models.Expense.amount)
         .all()
     )
+    monthly = {}
+    for day, amount in recent:
+        key = day.strftime("%Y-%m")
+        monthly[key] = monthly.get(key, 0) + amount
 
     return {
         "month_total": month_total,
         "by_category": [{"category": c, "total": t} for c, t in by_category],
-        "trend": [{"month": m, "total": t} for m, t in trend],
+        "trend": [{"month": m, "total": monthly[m]} for m in sorted(monthly)],
     }
 
 
